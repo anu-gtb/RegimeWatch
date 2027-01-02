@@ -58,8 +58,8 @@ def test_different_seed_gives_different_system():
 
 
 def test_default_size_comes_from_config(system):
-    assert system.n_banks == config.NUM_OF_BANKS
-    assert system.exposures.shape == (config.NUM_OF_BANKS, config.NUM_OF_BANKS)
+    assert system.n_banks == config.N_BANKS
+    assert system.exposures.shape == (config.N_BANKS, config.N_BANKS)
 
 
 @pytest.mark.parametrize("seed", SEEDS)

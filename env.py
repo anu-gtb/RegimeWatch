@@ -63,7 +63,7 @@ SHOCKS = {
 
 class StressEnv:
     def __init__(self, n_banks=None, density=0.25, max_steps=MAX_STEPS):
-        self.n_banks = config.NUM_OF_BANKS if n_banks is None else n_banks
+        self.n_banks = config.N_BANKS if n_banks is None else n_banks
         self.density = density
         self.max_steps = max_steps
         self.reset()

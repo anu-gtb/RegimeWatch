@@ -76,13 +76,13 @@ def test_no_shock_is_stable_immediately():
     e = fresh()
     info, done = e.step()
     assert done and info["stable"]
-    assert info["n_alive"] == config.NUM_OF_BANKS
+    assert info["n_alive"] == config.N_BANKS
 
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_mild_shock_causes_no_failures(seed):
     e = fresh(seed, SHOCKS["mild"])
-    assert run(e)[-1]["n_alive"] == config.NUM_OF_BANKS
+    assert run(e)[-1]["n_alive"] == config.N_BANKS
 
 
 def test_severe_is_worse_than_mild_on_average():
@@ -90,7 +90,7 @@ def test_severe_is_worse_than_mild_on_average():
         out = []
         for seed in range(20):
             e = fresh(seed, shock)
-            out.append(config.NUM_OF_BANKS - run(e)[-1]["n_alive"])
+            out.append(config.N_BANKS - run(e)[-1]["n_alive"])
         return np.mean(out)
     assert failures(SHOCKS["severe"]) > failures(SHOCKS["mild"])
     assert failures(SHOCKS["combined"]) >= failures(SHOCKS["severe"])
@@ -120,7 +120,7 @@ def test_books_balance_with_random_actions(seed, shock):
     rng = np.random.default_rng(seed)
     e = fresh(seed, SHOCKS[shock])
     for _ in range(e.max_steps):
-        info, done = e.step(rng.integers(0, len(config.ACTIONS), config.NUM_OF_BANKS))
+        info, done = e.step(rng.integers(0, len(config.ACTIONS), config.N_BANKS))
         assert np.allclose(e.balance_gap(), 0, atol=1e-8)
         if done:
             break
@@ -131,7 +131,7 @@ def test_nothing_goes_negative(seed):
     rng = np.random.default_rng(seed)
     e = fresh(seed, SHOCKS["combined"])
     for _ in range(e.max_steps):
-        e.step(rng.integers(0, len(config.ACTIONS), config.NUM_OF_BANKS))
+        e.step(rng.integers(0, len(config.ACTIONS), config.N_BANKS))
         for arr in (e.loans, e.liquid, e.quantities, e.exposures, e.deposits, e.prices):
             assert (arr >= -1e-9).all()
         assert (e.prices <= 1 + 1e-12).all()
@@ -144,7 +144,7 @@ def test_capital_change_equals_recorded_losses(seed):
     e = fresh(seed, SHOCKS["severe"])
     rng = np.random.default_rng(seed)
     for _ in range(e.max_steps):
-        info, done = e.step(rng.integers(0, len(config.ACTIONS), config.NUM_OF_BANKS))
+        info, done = e.step(rng.integers(0, len(config.ACTIONS), config.N_BANKS))
         assert info["capital_change"] == pytest.approx(
             info["mtm_change"] - info["cut_cost"], abs=1e-8)
         if done:
@@ -155,7 +155,7 @@ def test_capital_change_equals_recorded_losses(seed):
 def test_fire_sale_lowers_prices_and_raises_cash():
     e = fresh()
     liquid0, prices0 = e.liquid.copy(), e.prices.copy()
-    info, _ = e.step(np.full(config.NUM_OF_BANKS, SELL))
+    info, _ = e.step(np.full(config.N_BANKS, SELL))
     assert (e.prices < prices0).all()
     assert (e.liquid > liquid0).all()
     # everyone sold 20% of each holding; price falls by PRICE_IMPACT x 20%
@@ -167,7 +167,7 @@ def test_fire_sale_lowers_prices_and_raises_cash():
 def test_cut_lending_reduces_loans_and_costs_capital():
     e = fresh()
     loans0, capital0, liquid0 = e.loans.copy(), e.capital.copy(), e.liquid.copy()
-    info, _ = e.step(np.full(config.NUM_OF_BANKS, CUT))
+    info, _ = e.step(np.full(config.N_BANKS, CUT))
     assert np.allclose(e.loans, loans0 * (1 - E.CUT_FRACTION))
     assert np.allclose(e.capital, capital0 - E.CUT_HAIRCUT * E.CUT_FRACTION * loans0)
     assert (e.liquid > liquid0).all()
@@ -177,7 +177,7 @@ def test_cut_lending_reduces_loans_and_costs_capital():
 def test_hoarding_moves_cash_from_borrowers_to_lenders():
     e = fresh()
     liquid0, expo0 = e.liquid.copy(), e.exposures.copy()
-    e.step(np.full(config.NUM_OF_BANKS, HOARD))
+    e.step(np.full(config.N_BANKS, HOARD))
     assert e.liquid.sum() == pytest.approx(liquid0.sum())      # cash is only moved
     assert e.exposures.sum() < expo0.sum()                      # claims shrank
     assert np.allclose(e.balance_gap(), 0, atol=1e-9)
@@ -189,7 +189,7 @@ def test_borrower_repays_only_what_it_can():
     e.liquid[borrower] = 0.0
     e.loans[borrower] += 0.0                      # books need not balance for this check
     expo0 = e.exposures[:, borrower].copy()
-    e.step(np.full(config.NUM_OF_BANKS, HOARD))
+    e.step(np.full(config.N_BANKS, HOARD))
     assert np.allclose(e.exposures[:, borrower], expo0)         # nothing repaid
     assert e.liquid[borrower] >= -1e-9
 
@@ -198,7 +198,7 @@ def test_failed_banks_do_not_act():
     e = fresh()
     e.alive[0] = False
     q0, loans0 = e.quantities[0].copy(), e.loans[0]
-    e.step(np.full(config.NUM_OF_BANKS, SELL))
+    e.step(np.full(config.N_BANKS, SELL))
     assert np.allclose(e.quantities[0], q0)
     assert e.loans[0] == loans0
 
@@ -210,7 +210,7 @@ def test_funding_run_drains_weak_banks_only():
     deposits0 = e.deposits.copy()
     info, _ = e.step()
     assert e.deposits[weak] < deposits0[weak]
-    healthy = np.arange(config.NUM_OF_BANKS) != weak
+    healthy = np.arange(config.N_BANKS) != weak
     assert np.allclose(e.deposits[healthy], deposits0[healthy])
     assert info["withdrawn"] > 0
 
@@ -258,8 +258,8 @@ def test_done_after_max_steps():
 
 
 @pytest.mark.parametrize("bad", [np.zeros(3, dtype=int),
-                                 np.full(config.NUM_OF_BANKS, 9),
-                                 np.full(config.NUM_OF_BANKS, -1)])
+                                 np.full(config.N_BANKS, 9),
+                                 np.full(config.N_BANKS, -1)])
 def test_bad_actions_raise(bad):
     with pytest.raises(ValueError):
         fresh().step(bad)

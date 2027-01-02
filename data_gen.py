@@ -123,7 +123,7 @@ def _draw_exposures(rng, n, lending_targets, density):
 
 def generate_system(n_banks=None, seed=None, density=0.25, n_asset_classes=3) -> BankSystem:
     """Build a reproducible synthetic banking system."""
-    n = config.NUM_OF_BANKS if n_banks is None else n_banks
+    n = config.N_BANKS if n_banks is None else n_banks
     seed = config.SEED if seed is None else seed
     if n < 2:
         raise ValueError("n_banks must be at least 2")
